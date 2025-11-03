@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rotating Galaxy Background</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap');
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: black;
+      overflow-x: hidden;
+    }
+
+    section.hero {
+      position: relative;
+      width: 100%;
+      height: 100vh; /* full-screen section */
+      overflow: hidden;
+    }
+
+    canvas.webgl {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1; /* behind content */
+    }
+
+    .content {
+      position: relative;
+      z-index: 2;
+      color: white;
+      text-align: center;
+      top: 40%;
+      transform: translateY(-40%);
+      font-family: sans-serif;
+    }
+
+    h1 {
+      font-size: 3rem;
+      margin: 0;
+      color: #ffffff;
+      margin-bottom: 40px;
+    }
+ 
+    button{
+      padding-top: 16px;
+      padding-bottom: 16px;
+      padding-left: 24px;
+      padding-right: 24px;
+      background: #ffffff;
+      border-radius: 36px;
+      border: none;
+      font-size: 14px;
+      font-family: "Inter", sans-serif;
+      cursor: pointer;
+      text-decoration: none;
+      color: black;
+    }
+  </style>
+</head>
+<body>
+  <section class="hero">
+    <canvas class="webgl"></canvas>
+    <div class="content">
+      <h1>Rejoins notre galaxie !</h1>
+      <button id="button">Make an appointment</button>
+    </div>
+  </section>
+
+<script>
+const button = document.getElementById("button")
+const popup = document.getElementById("div")
+const close = document.getElementById("div1")
+
+button.addEventListener("click", () => {
+  popup.style.display = "";
+});
+
+close.addEventListener("click", () => {
+  popup.style.display = "none";
+});
+  </script>
+
+  <script type="module">
+    import * as THREE from "https://cdn.skypack.dev/three@0.132.2";
+    import { OrbitControls } from "https://cdn.skypack.dev/three@0.132.2/examples/jsm/controls/OrbitControls.js";
+
+    const canvas = document.querySelector("canvas.webgl");
+    const scene = new THREE.Scene();
+
+    // Galaxy parameters
+    const parameters = {
+      count: 100000,
+      size: 0.01,
+      radius: 2.15,
+      branches: 3,
+      spin: 3,
+      randomness: 5,
+      randomnessPower: 4,
+      insideColor: "#ff6030",
+      outsideColor: "#0949f0",
+    };
+
+    let material = null;
+    let geometry = null;
+    let points = null;
+
+    const generateGalaxy = () => {
+      if (points !== null) {
+        geometry.dispose();
+        material.dispose();
+        scene.remove(points);
+      }
+
+      material = new THREE.PointsMaterial({
+        size: parameters.size,
+        sizeAttenuation: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        vertexColors: true,
+      });
+
+      geometry = new THREE.BufferGeometry();
+      const positions = new Float32Array(parameters.count * 3);
+      const colors = new Float32Array(parameters.count * 3);
+
+      const colorInside = new THREE.Color(parameters.insideColor);
+      const colorOutside = new THREE.Color(parameters.outsideColor);
+
+      for (let i = 0; i < parameters.count; i++) {
+        const i3 = i * 3;
+        const radius = Math.pow(Math.random() * parameters.randomness, Math.random() * parameters.radius);
+        const spinAngle = radius * parameters.spin;
+        const branchAngle = ((i % parameters.branches) / parameters.branches) * Math.PI * 2;
+
+        const negPos = [1, -1];
+        const randomX = Math.pow(Math.random(), parameters.randomnessPower) * negPos[Math.floor(Math.random() * negPos.length)];
+        const randomY = Math.pow(Math.random(), parameters.randomnessPower) * negPos[Math.floor(Math.random() * negPos.length)];
+        const randomZ = Math.pow(Math.random(), parameters.randomnessPower) * negPos[Math.floor(Math.random() * negPos.length)];
+
+        positions[i3] = Math.cos(branchAngle + spinAngle) * radius + randomX;
+        positions[i3 + 1] = randomY;
+        positions[i3 + 2] = Math.sin(branchAngle + spinAngle) * radius + randomZ;
+
+        const mixedColor = colorInside.clone();
+        mixedColor.lerp(colorOutside, (Math.random() * radius) / parameters.radius);
+
+        colors[i3] = mixedColor.r;
+        colors[i3 + 1] = mixedColor.g;
+        colors[i3 + 2] = mixedColor.b;
+      }
+
+      geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+      geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+
+      points = new THREE.Points(geometry, material);
+      scene.add(points);
+    };
+
+    generateGalaxy();
+
+    // Sizes
+    const sizes = {
+      width: window.innerWidth,
+      height: window.innerHeight,
+    };
+
+    window.addEventListener("resize", () => {
+      sizes.width = window.innerWidth;
+      sizes.height = window.innerHeight;
+      camera.aspect = sizes.width / sizes.height;
+      camera.updateProjectionMatrix();
+      renderer.setSize(sizes.width, sizes.height);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    });
+
+    // Camera
+    const camera = new THREE.PerspectiveCamera(75, sizes.width / sizes.height, 0.1, 100);
+    camera.position.set(3, 3, 3);
+    scene.add(camera);
+
+    const controls = new OrbitControls(camera, canvas);
+    controls.enableDamping = true;
+
+    // Renderer
+    const renderer = new THREE.WebGLRenderer({ canvas, alpha: true });
+    renderer.setSize(sizes.width, sizes.height);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+    // Animate with rotation
+    const clock = new THREE.Clock();
+
+    const tick = () => {
+      const elapsedTime = clock.getElapsedTime();
+
+      // Rotate galaxy points
+      if (points) {
+        points.rotation.y = elapsedTime * 0.1;  // main rotation
+        points.rotation.x = elapsedTime * 0.02; // subtle tilt
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+      window.requestAnimationFrame(tick);
+    };
+
+    tick();
+  </script>
+</body>
+</html>
